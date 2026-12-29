@@ -56,6 +56,22 @@ both are admissible as such in a body.
 > not be used as such, so avoid using things such as `[xX]` to indicate
 > alternatives.
 
+### Real regular expression inputs
+
+For backwards compatibility, `*Contains` and `*DoesNotContain` keep escaping
+`[]()+?*`. To use unescaped JavaScript regular expressions, use the parallel
+inputs:
+
+- `bodyMatches`: regex that must match the PR body
+- `bodyDoesNotMatch`: regex that must not match the PR body
+- `diffMatches`: regex that must match the added code in the PR diff
+- `diffDoesNotMatch`: regex that must not match the added code in the PR diff
+
+These inputs take raw JavaScript regex patterns (without surrounding `/.../flags`).
+Patterns are case-sensitive, `.` does not match newlines (use `[\s\S]` when
+needed), and invalid patterns fail the check with an error naming the input.
+They can be used on their own or combined with `*Contains`/`*DoesNotContain`.
+
 Finally, `waivedUsers` is a `|`-separated string of the users that will be
 spared from running these checks; if the PR is triggered by one of those users,
 it will exit with a warning and with a green status. By default, it has the

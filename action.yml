@@ -14,10 +14,26 @@ inputs:
     description: "String or |-separated array of strings, one of which must be contained in the PR body, can be left blank or omitted"
   bodyDoesNotContain:
     description: "String or |-separated array of strings, none of which should be in the PR body, can be left blank"
+  bodyMatches:
+    description: "JavaScript regular expression that must match the PR body (raw pattern, without surrounding /.../ flags)"
+    required: false
+    default: ""
+  bodyDoesNotMatch:
+    description: "JavaScript regular expression that must not match the PR body (raw pattern, without surrounding /.../ flags)"
+    required: false
+    default: ""
   diffContains:
     description: "String that must be included in the added code"
   diffDoesNotContain:
     description: "Word that should not be in the added code"
+  diffMatches:
+    description: "JavaScript regular expression that must match the added code (raw pattern, without surrounding /.../ flags)"
+    required: false
+    default: ""
+  diffDoesNotMatch:
+    description: "JavaScript regular expression that must not match the added code (raw pattern, without surrounding /.../ flags)"
+    required: false
+    default: ""
   linesChanged:
     description: "Exact number of lines changed per PR"
   filesChanged:

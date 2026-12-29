@@ -1,5 +1,13 @@
-import { rexify, getFilesChanged } from "../src/utils";
+import { rexify, compileRegex, getFilesChanged } from "../src/utils";
 import { jest } from "@jest/globals";
+
+const INPUT_BODY_MATCHES = "bodyMatches";
+const VALID_REGEX_METACHARS = "^[A-Z]+-\\d+\\s+(foo|bar)?$";
+const MATCHING_TICKET_TEXT = "PROJ-42 foo";
+const NON_MATCHING_TICKET_TEXT = "proj-42 foo";
+const MULTILINE_PATTERN = "start[\\s\\S]+end";
+const MULTILINE_TEXT = "start\nmiddle\nend";
+const INVALID_REGEX_PATTERN = "[unclosed";
 
 describe("Regex creator", () => {
   it("Should create single-string regexes", () => {
@@ -22,6 +30,28 @@ describe("Regex creator", () => {
     const re1: RegExp = rexify("question?");
     expect("Is this a question?").toMatch(re1);
     expect("question").not.toMatch(re1);
+  });
+});
+
+describe("Raw regex compiler", () => {
+  it("Should compile real regex metacharacters without escaping", () => {
+    const compiled: RegExp = compileRegex(VALID_REGEX_METACHARS, INPUT_BODY_MATCHES);
+    expect(MATCHING_TICKET_TEXT).toMatch(compiled);
+    expect(NON_MATCHING_TICKET_TEXT).not.toMatch(compiled);
+  });
+
+  it("Should support multiline patterns via [\\s\\S]", () => {
+    const compiled: RegExp = compileRegex(MULTILINE_PATTERN, INPUT_BODY_MATCHES);
+    expect(MULTILINE_TEXT).toMatch(compiled);
+  });
+
+  it("Should throw an error naming the input and pattern when regex is invalid", () => {
+    expect(() => compileRegex(INVALID_REGEX_PATTERN, INPUT_BODY_MATCHES)).toThrow(
+      INPUT_BODY_MATCHES
+    );
+    expect(() => compileRegex(INVALID_REGEX_PATTERN, INPUT_BODY_MATCHES)).toThrow(
+      INVALID_REGEX_PATTERN
+    );
   });
 });
 

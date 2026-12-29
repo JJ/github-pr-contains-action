@@ -1,8 +1,26 @@
+const INVALID_REGEX_PREFIX = "Invalid regular expression for input «";
+const INVALID_REGEX_MIDDLE = "»: «";
+const INVALID_REGEX_SUFFIX = "» — ";
+
 export function rexify(expression: string): RegExp {
   ["(", ")", "[", "]", "?", "+", "*"].forEach((s) => {
     expression = expression.replace(s, `\\${s}`);
   });
   return new RegExp(expression);
+}
+
+/**
+ * Compiles a raw JavaScript regular expression without escaping metacharacters.
+ */
+export function compileRegex(pattern: string, inputName: string): RegExp {
+  try {
+    return new RegExp(pattern);
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `${INVALID_REGEX_PREFIX}${inputName}${INVALID_REGEX_MIDDLE}${pattern}${INVALID_REGEX_SUFFIX}${detail}`
+    );
+  }
 }
 
 /**
