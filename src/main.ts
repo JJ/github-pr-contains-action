@@ -2,8 +2,21 @@ import { fileURLToPath } from "node:url";
 import * as core from "@actions/core";
 import { getOctokit, context } from "@actions/github";
 import parse from "parse-diff";
-import { rexify, getFilesChanged } from "./utils";
+import { rexify, compileRegex, getFilesChanged } from "./utils";
 import { JobSummary } from "./summary";
+
+const EMPTY_STRING = "";
+const INPUT_BODY_MATCHES = "bodyMatches";
+const INPUT_BODY_DOES_NOT_MATCH = "bodyDoesNotMatch";
+const INPUT_DIFF_MATCHES = "diffMatches";
+const INPUT_DIFF_DOES_NOT_MATCH = "diffDoesNotMatch";
+const OUTPUT_DIFF = "diff";
+const STATUS_PASSED = "passed";
+const STATUS_FAILED = "failed";
+const CHECK_BODY_MATCHES = "PR body matches";
+const CHECK_BODY_DOES_NOT_MATCH = "PR body does not match";
+const CHECK_DIFF_MATCHES = "Diff matches";
+const CHECK_DIFF_DOES_NOT_MATCH = "Diff does not match";
 
 async function getDiff(octokit, repository, pull_request) {
   const owner = repository?.owner?.login;
@@ -54,6 +67,8 @@ export async function run() {
     // Check if the body contains required string
     const bodyContains = core.getInput("bodyContains");
     const bodyDoesNotContain = core.getInput("bodyDoesNotContain");
+    const bodyMatches = core.getInput(INPUT_BODY_MATCHES);
+    const bodyDoesNotMatch = core.getInput(INPUT_BODY_DOES_NOT_MATCH);
     //Check if a description is required
     const allowEmpty = core.getInput("allowEmpty") === "true"? true: false;
 
@@ -77,7 +92,12 @@ export async function run() {
         summary.recordCheck("Metadata", "failed", "Expecting repository metadata.");
         return;
       }
-      if (bodyContains || bodyDoesNotContain) {
+      if (
+        bodyContains ||
+        bodyDoesNotContain ||
+        bodyMatches !== EMPTY_STRING ||
+        bodyDoesNotMatch !== EMPTY_STRING
+      ) {
         const PRBody = pull_request?.body;
         core.info("Checking body contents");
         if (!PRBody) {
@@ -113,15 +133,46 @@ export async function run() {
               );
             }
           }
+          if (bodyMatches !== EMPTY_STRING) {
+            if (!compileRegex(bodyMatches, INPUT_BODY_MATCHES).test(PRBody)) {
+              const message = `The body of the PR does not match /${bodyMatches}/`;
+              core.setFailed(message);
+              summary.recordCheck(CHECK_BODY_MATCHES, STATUS_FAILED, message);
+            } else {
+              summary.recordCheck(CHECK_BODY_MATCHES, STATUS_PASSED, `Matched required regex «${bodyMatches}»`);
+            }
+          }
+          if (bodyDoesNotMatch !== EMPTY_STRING) {
+            if (compileRegex(bodyDoesNotMatch, INPUT_BODY_DOES_NOT_MATCH).test(PRBody)) {
+              const message = `The body of the PR should not match /${bodyDoesNotMatch}/`;
+              core.setFailed(message);
+              summary.recordCheck(CHECK_BODY_DOES_NOT_MATCH, STATUS_FAILED, message);
+            } else {
+              summary.recordCheck(
+                CHECK_BODY_DOES_NOT_MATCH,
+                STATUS_PASSED,
+                `Did not match forbidden regex «${bodyDoesNotMatch}»`
+              );
+            }
+          }
         }
       }
 
       const diffContains = core.getInput("diffContains");
       const diffDoesNotContain = core.getInput("diffDoesNotContain");
+      const diffMatches = core.getInput(INPUT_DIFF_MATCHES);
+      const diffDoesNotMatch = core.getInput(INPUT_DIFF_DOES_NOT_MATCH);
       const linesChanged = +core.getInput("linesChanged");
       const filesChanged = +core.getInput("filesChanged");
 
-      if (diffContains || diffDoesNotContain || filesChanged || linesChanged) {
+      if (
+        diffContains ||
+        diffDoesNotContain ||
+        diffMatches !== EMPTY_STRING ||
+        diffDoesNotMatch !== EMPTY_STRING ||
+        filesChanged ||
+        linesChanged
+      ) {
         core.info("Checking diff contents");
         const parsedDiff = await getDiff(octokit, repository, pull_request);
         core.setOutput("numberOfFiles", parsedDiff.length);
@@ -155,7 +206,13 @@ export async function run() {
       }
 
 
-      if (diffContains || diffDoesNotContain || linesChanged) {
+      if (
+        diffContains ||
+        diffDoesNotContain ||
+        diffMatches !== EMPTY_STRING ||
+        diffDoesNotMatch !== EMPTY_STRING ||
+        linesChanged
+      ) {
         core.info("Checking diff contents");
         const parsedDiff = await getDiff(octokit, repository, pull_request);
 
@@ -191,6 +248,29 @@ export async function run() {
               "Diff does not contain",
               "passed",
               `Did not find forbidden pattern «${diffDoesNotContain}»`
+            );
+          }
+        }
+        if (diffMatches !== EMPTY_STRING) {
+          if (!compileRegex(diffMatches, INPUT_DIFF_MATCHES).test(changes)) {
+            const message = `The added code does not match /${diffMatches}/`;
+            core.setFailed(message);
+            summary.recordCheck(CHECK_DIFF_MATCHES, STATUS_FAILED, message);
+          } else {
+            core.setOutput(OUTPUT_DIFF, changes);
+            summary.recordCheck(CHECK_DIFF_MATCHES, STATUS_PASSED, `Matched required regex «${diffMatches}»`);
+          }
+        }
+        if (diffDoesNotMatch !== EMPTY_STRING) {
+          if (compileRegex(diffDoesNotMatch, INPUT_DIFF_DOES_NOT_MATCH).test(changes)) {
+            const message = `The added code should not match /${diffDoesNotMatch}/`;
+            core.setFailed(message);
+            summary.recordCheck(CHECK_DIFF_DOES_NOT_MATCH, STATUS_FAILED, message);
+          } else {
+            summary.recordCheck(
+              CHECK_DIFF_DOES_NOT_MATCH,
+              STATUS_PASSED,
+              `Did not match forbidden regex «${diffDoesNotMatch}»`
             );
           }
         }
